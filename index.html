@@ -30,10 +30,22 @@
     width: calc(100% - 32px); max-width: 360px; box-sizing: border-box; background: #fff; border: 1px solid var(--line); border-radius: 16px;
     box-shadow: 0 6px 20px rgba(0,0,0,.12); padding: 14px 16px; text-align: center; font-size: 14px; color: var(--sub); }
   #retry button { margin-top: 10px; width: 100%; font-size: 16px; font-weight: 700; padding: 11px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; }
+  /* 말로 입력 — 껍데기(이 주소)에서 음성 인식을 켜서 마이크 허용이 이 사이트에 기억되게 함 */
+  #mic { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(10,25,30,.55); align-items: flex-end; justify-content: center; }
+  #micBox { width: 100%; max-width: 460px; background: #fff; border-radius: 20px 20px 0 0; padding: 20px 18px calc(env(safe-area-inset-bottom) + 18px); box-sizing: border-box; text-align: center; }
+  #micIco { font-size: 40px; line-height: 1; }
+  #micIco.on { animation: micp 1.2s ease-in-out infinite; }
+  @keyframes micp { 50% { transform: scale(1.15); } }
+  @media (prefers-reduced-motion: reduce) { #micIco.on { animation: none; } }
+  #micSt { font-weight: 800; font-size: 17px; height: 26px; margin-top: 6px; }
+  #micTx { height: 140px; overflow-y: auto; text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin: 12px 0; font-size: 16px; white-space: pre-wrap; box-sizing: border-box; }
+  #micBox .b { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #micBox button { font-size: 16px; font-weight: 800; height: 48px; border-radius: 14px; border: 1px solid var(--accent); background: #fff; color: var(--accent); }
+  #micBox button.ok { background: var(--accent); color: #fff; }
 </style>
 </head>
 <body>
-<iframe id="app" title="AI Doctor" allow="clipboard-write"></iframe>
+<iframe id="app" title="AI Doctor" allow="clipboard-write; microphone; camera"></iframe>
 <div id="gate">
   <form id="gateForm" autocomplete="off">
     <h1>🩺 AI Doctor</h1>
@@ -42,6 +54,8 @@
     <button type="submit">열기</button>
   </form>
 </div>
+<div id="mic" role="dialog" aria-label="말로 입력"><div id="micBox"><div id="micIco" role="button" tabindex="0" aria-label="다시 듣기">🎤</div><div id="micSt">듣고 있어요…</div><div id="micTx"></div>
+  <div class="b"><button type="button" id="micCx">취소</button><button type="button" class="ok" id="micOk">넣기</button></div></div></div>
 <div id="retry">화면이 열리지 않나요? 접근 키가 틀렸을 수 있어요.<button type="button" id="retryBtn">접근 키 다시 입력</button></div>
 <script>
   // 상담 기록·키는 이 저장소에 없음. 키는 이 기기에만 저장된다.
@@ -54,8 +68,59 @@
   // 앱이 정상으로 열리면 신호(wrapperOk)를 보냄 → 10초 안에 없으면 '키 다시 입력' 안내
   var okTimer = null, opened = false;
   window.addEventListener('message', function (e) {
-    if (e.data && e.data.wrapperOk) { opened = true; clearTimeout(okTimer); document.getElementById('retry').style.display = 'none'; }
+    var d = e.data;
+    if (d && d.wrapperOk) {
+      opened = true; clearTimeout(okTimer); document.getElementById('retry').style.display = 'none';
+      // 이 브라우저가 음성 인식을 지원하면 '껍데기가 마이크를 맡을 수 있음'을 앱에 알림 (아니면 앱이 새 창 방식으로)
+      if (Mic.ok) { try { e.source.postMessage({ wrapperMic: 1 }, '*'); } catch (err) {} }
+    }
+    if (d && d.aidocMicReq) Mic.open(e.source);
   });
+  // ── 말로 입력: 앱(구글 틀 안)은 마이크를 못 씀 → 이 화면에서 듣고 글자만 앱으로 보냄 ──
+  var Mic = (function () {
+    var R = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var box = document.getElementById('mic'), st = document.getElementById('micSt'), tx = document.getElementById('micTx'), ico = document.getElementById('micIco');
+    var r = null, src = null, fin = '', live = false;
+    function show(t) { tx.textContent = t; tx.scrollTop = tx.scrollHeight; }
+    function close(sendIt) {
+      live = false; try { r && r.stop(); } catch (e) {}
+      setTimeout(function () {
+        if (sendIt && fin.trim()) { try { src.postMessage({ aidocMicText: (fin + '').trim() }, '*'); } catch (e) {} }
+        box.style.display = 'none'; ico.classList.remove('on');
+      }, sendIt ? 350 : 0);
+    }
+    function start() {
+      if (!R) return;
+      try { r && r.abort(); } catch (e) {}
+      st.textContent = '듣고 있어요… 말씀하세요'; ico.classList.add('on'); live = true;
+      r = new R(); r.lang = 'ko-KR'; r.interimResults = true; r.continuous = true;
+      r.onresult = function (e) {
+        var it = '';
+        for (var i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) fin += e.results[i][0].transcript + ' '; else it += e.results[i][0].transcript; }
+        show(fin + it);
+      };
+      r.onerror = function (e) {
+        if (e.error === 'no-speech' || e.error === 'aborted') return;
+        live = false; ico.classList.remove('on');
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { st.textContent = '마이크 권한이 거부됐어요'; show(fin || '설정에서 이 사이트의 마이크를 허용하거나, 키보드의 🎤(받아쓰기)를 써 주세요.'); }
+        else st.textContent = '🎤를 누르면 다시 들어요';
+      };
+      r.onend = function () { if (live) { try { r.start(); } catch (e) { live = false; ico.classList.remove('on'); st.textContent = '🎤를 누르면 다시 들어요'; } } };   // 잠깐 쉬면 끊기는 브라우저(아이폰) 대비
+      try { r.start(); } catch (e) { live = false; ico.classList.remove('on'); st.textContent = '🎤를 눌러 시작하세요'; }
+    }
+    ico.addEventListener('click', function () { if (!live) start(); });
+    document.getElementById('micOk').addEventListener('click', function () { close(true); });
+    document.getElementById('micCx').addEventListener('click', function () { fin = ''; close(false); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden && live) close(false); });
+    return {
+      ok: !!R,
+      open: function (source) {
+        src = source; fin = ''; show(''); box.style.display = 'flex';
+        if (!R) { st.textContent = '음성 인식을 지원하지 않아요'; show('키보드의 🎤(받아쓰기) 버튼으로 입력해 주세요.'); return; }
+        start();
+      }
+    };
+  })();
   function open(k) {
     document.getElementById('gate').style.display = 'none';
     document.getElementById('retry').style.display = 'none';
