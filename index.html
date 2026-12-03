@@ -33,7 +33,8 @@
   /* 말로 입력 — 껍데기(이 주소)에서 음성 인식을 켜서 마이크 허용이 이 사이트에 기억되게 함 */
   #mic { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(10,25,30,.55); align-items: flex-end; justify-content: center; }
   #micBox { width: 100%; max-width: 460px; background: #fff; border-radius: 20px 20px 0 0; padding: 20px 18px calc(env(safe-area-inset-bottom) + 18px); box-sizing: border-box; text-align: center; }
-  #micIco { font-size: 40px; line-height: 1; }
+  #micIco { width: 48px; height: 48px; margin: 0 auto; color: #18242b; cursor: pointer; }
+  #micIco svg { width: 100%; height: 100%; display: block; }
   #micIco.on { animation: micp 1.2s ease-in-out infinite; }
   @keyframes micp { 50% { transform: scale(1.15); } }
   @media (prefers-reduced-motion: reduce) { #micIco.on { animation: none; } }
@@ -54,7 +55,7 @@
     <button type="submit">열기</button>
   </form>
 </div>
-<div id="mic" role="dialog" aria-label="말로 입력"><div id="micBox"><div id="micIco" role="button" tabindex="0" aria-label="다시 듣기">🎤</div><div id="micSt">듣고 있어요…</div><div id="micTx"></div>
+<div id="mic" role="dialog" aria-label="말로 입력"><div id="micBox"><div id="micIco" role="button" tabindex="0" aria-label="다시 듣기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5v3.5"/><path d="M7.5 21h9"/></svg></div><div id="micSt">듣고 있어요…</div><div id="micTx"></div>
   <div class="b"><button type="button" id="micCx">취소</button><button type="button" class="ok" id="micOk">넣기</button></div></div></div>
 <div id="retry">화면이 열리지 않나요? 접근 키가 틀렸을 수 있어요.<button type="button" id="retryBtn">접근 키 다시 입력</button></div>
 <script>
@@ -103,10 +104,10 @@
         if (e.error === 'no-speech' || e.error === 'aborted') return;
         live = false; ico.classList.remove('on');
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { st.textContent = '마이크 권한이 거부됐어요'; show(fin || '설정에서 이 사이트의 마이크를 허용하거나, 키보드의 🎤(받아쓰기)를 써 주세요.'); }
-        else st.textContent = '🎤를 누르면 다시 들어요';
+        else st.textContent = '마이크를 누르면 다시 들어요';
       };
-      r.onend = function () { if (live) { try { r.start(); } catch (e) { live = false; ico.classList.remove('on'); st.textContent = '🎤를 누르면 다시 들어요'; } } };   // 잠깐 쉬면 끊기는 브라우저(아이폰) 대비
-      try { r.start(); } catch (e) { live = false; ico.classList.remove('on'); st.textContent = '🎤를 눌러 시작하세요'; }
+      r.onend = function () { if (live) { try { r.start(); } catch (e) { live = false; ico.classList.remove('on'); st.textContent = '마이크를 누르면 다시 들어요'; } } };   // 잠깐 쉬면 끊기는 브라우저(아이폰) 대비
+      try { r.start(); } catch (e) { live = false; ico.classList.remove('on'); st.textContent = '마이크를 눌러 시작하세요'; }
     }
     ico.addEventListener('click', function () { if (!live) start(); });
     document.getElementById('micOk').addEventListener('click', function () { close(true); });
